@@ -1,7 +1,7 @@
 //@name ittoryodan_plugin
-//@display-name 잇토료단 게임 플러그인 1.0.0
+//@display-name 잇토료단 게임 플러그인 1.0.1
 //@api 3.0
-//@version 1.0.0
+//@version 1.0.1
 //@update-url https://raw.githubusercontent.com/ohohodeathwa/ittoryodan/main/ittoryodan_plugin.js
 //@link https://github.com/ohohodeathwa/ittoryodan Documentation
 
@@ -2907,9 +2907,7 @@ async function resolveCurrentPersonaName(api, chat) {
 
 const ITT_SIGNATURE_COMMENTS = [
   ITT_BIND_TOKEN,
-  "시스템 연동 규약",
   "7자루 명검과 무생물 코미디",
-  "그림 키 일람",
 ];
 
 function hasIttoryodanSignatureInEntries(entries) {
@@ -2921,7 +2919,8 @@ function hasIttoryodanSignatureInEntries(entries) {
     const content = String(e.content || "");
     if (
       ITT_SIGNATURE_COMMENTS.some((tok) => comment.includes(tok)) ||
-      content.includes(ITT_SIG_TOKEN)
+      content.includes(ITT_SIG_TOKEN) ||
+      content.includes(ITT_BIND_TOKEN)
     ) {
       return true;
     }
@@ -7352,10 +7351,12 @@ function createIttoryodanRuntime(api, assets) {
     isMutatingBar = true;
     try {
       const rootDoc = await api.getRootDocument();
+      if (!isActive || disposed || isFullscreenOpen) return;
       if (!rootDoc) return;
 
       // 최신 채팅 메시지 DOM 탐색 (설정창 · 플러그인 목록 · 홈 화면 · 편집 모드에서는 null)
       const targetEl = await findLatestChatTarget(rootDoc);
+      if (!isActive || disposed || isFullscreenOpen) return;
       if (!targetEl) {
         await removeEntryBar(rootDoc);
         return;
@@ -7474,6 +7475,7 @@ function createIttoryodanRuntime(api, assets) {
       await bar.appendChild(row);
 
       if (typeof targetEl.appendChild === "function") {
+        if (!isActive || disposed || isFullscreenOpen) return;
         await targetEl.appendChild(bar);
         barEl = bar;
         barBtns = { play: btnPlay, lb: btnLb, thread: btnThread, settings: btnSettings };
@@ -7572,7 +7574,12 @@ function createIttoryodanRuntime(api, assets) {
     try {
       const matched = await isIttoryodanCard(api);
       if (!matched) {
-        if (isActive) await deactivate();
+        if (isActive) {
+          await deactivate();
+        } else if (permStatus.mainDom === true && !mainDomDisabled && typeof api.getRootDocument === "function") {
+          const d = await api.getRootDocument().catch(() => null);
+          if (d) await cleanupStaleBars(d, "");
+        }
         return;
       }
       if (!isActive) {
@@ -7651,7 +7658,7 @@ function createIttoryodanRuntime(api, assets) {
 }
 
 const ITT_EXPORTS = {
-  VERSION: "1.0.0",
+  VERSION: "1.0.1",
   ITT_STORAGE_KEY,
   ITT_LORE_RECORD_COMMENT,
   ITTORYODAN_DATA,
